@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block page_title %}GST invoices{% endblock %}
+{% block content %}
+<div class="page-intro"><div><h1>GST invoice register</h1><p class="muted">Invoices are created on order approval. Dispatch and payment balances are tracked separately.</p></div></div>
+<section class="panel">
+  <div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Supply state</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total</th><th>Payment</th><th>Dispatch</th><th>Print</th></tr></thead><tbody>
+    {% for invoice in invoices %}
+      {% set balance=invoice.total_paise-invoice.paid_paise %}
+      {% set remaining=invoice.ordered_qty-invoice.dispatched_qty %}
+      <tr>
+        <td><b>{{ invoice.invoice_no }}</b></td><td>{{ invoice.customer }}</td><td>{{ invoice.state }}</td>
+        <td>{{ money(invoice.taxable_paise) }}</td><td>{{ money(invoice.cgst_paise) }}</td><td>{{ money(invoice.sgst_paise) }}</td><td>{{ money(invoice.igst_paise) }}</td><td><b>{{ money(invoice.total_paise) }}</b></td>
+        <td><span class="status {{ 'approved' if balance <= 0 else 'submitted' }}">{{ 'Paid' if balance <= 0 else money(balance) ~ ' due' }}</span></td>
+        <td>
+          {% if remaining > 0 and role in ['Admin','Owner'] %}
+          <form method="post" action="{{ url_for('dispatch', iid=invoice.id) }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="qty" value="{{ remaining }}">
+            <button class="btn tiny primary" type="submit" data-confirm="Dispatch {{ remaining }} units?">Dispatch {{ remaining }}</button>
+          </form>
+          {% else %}<span class="muted">{{ 'Complete' if remaining <= 0 else '—' }}</span>{% endif %}
+        </td>
+        <td><a class="text-link" href="{{ url_for('invoice_pdf', iid=invoice.id) }}" target="_blank" rel="noopener">Print invoice ↗</a></td>
+      </tr>
+    {% else %}<tr><td colspan="11" class="empty">No invoices generated yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="footnote">Use the invoice print page's Print button and select Save as PDF. This demonstration is not connected to GSTN.</p>
+</section>
+{% endblock %}

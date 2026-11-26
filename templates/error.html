@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block page_title %}Error {{ code }}{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:560px;margin:40px auto;text-align:center;padding:34px 28px;">
+  <span class="eyebrow">HTTP {{ code }}</span>
+  <h1 style="margin:10px 0 8px;">{{ title }}</h1>
+  <p class="muted" style="margin-bottom:22px;">{{ message }}</p>
+  <a class="btn primary" href="{{ url_for('dashboard') if session.uid else url_for('login') }}">Return to workspace</a>
+</section>
+{% endblock %}

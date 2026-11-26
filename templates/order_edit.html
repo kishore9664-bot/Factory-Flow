@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block page_title %}Edit order #{{ order.id }}{% endblock %}
+{% block content %}
+<div class="page-intro"><div><h1>Edit order #{{ order.id }}</h1><p class="muted">Only submitted orders may be changed.</p></div></div>
+<section class="panel">
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><label for="customer_id">Customer</label><select id="customer_id" name="customer_id" required>{% for customer in customers %}<option value="{{ customer.id }}" {% if customer.id == order.customer_id %}selected{% endif %}>{{ customer.name }}</option>{% endfor %}</select></div>
+    <div><label for="product_id">Product</label><select id="product_id" name="product_id" required>{% for product in products %}<option value="{{ product.id }}" {% if product.id == item.product_id %}selected{% endif %}>{{ product.name }} {{ product.pack_size }}</option>{% endfor %}</select></div>
+    <div><label for="qty">Quantity</label><input id="qty" name="qty" type="number" min="1" value="{{ item.qty }}" required></div>
+    <div><label for="note">Note</label><input id="note" name="note" maxlength="250" value="{{ order.note or '' }}"></div>
+    {% if role in ['Admin','Owner'] %}<div><label for="unit_price_rupees">Unit price override (₹, optional)</label><input id="unit_price_rupees" name="unit_price_rupees" type="number" step="0.01" min="0.01"></div>{% endif %}
+    <div class="form-action"><button class="btn primary" type="submit">Save changes</button><a class="btn secondary" href="{{ url_for('orders') }}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}

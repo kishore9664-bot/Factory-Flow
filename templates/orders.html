@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block page_title %}Sales orders{% endblock %}
+{% block content %}
+<div class="page-intro"><div><h1>Sales order management</h1><p class="muted">Capture customer demand and follow each order through approval and dispatch.</p></div></div>
+{% if role in ['Sales','Salesman','Admin','Owner'] %}
+<div class="two-col">
+  <section class="panel">
+    <div class="panel-head"><div><h3>Create an order</h3><p class="muted">Choose a customer and product to submit a request.</p></div></div>
+    <form class="form-grid" method="post" action="{{ url_for('create_order') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="customer_id">Customer</label><select id="customer_id" name="customer_id" required>{% for customer in customers %}<option value="{{ customer.id }}">{{ customer.name }} · {{ customer.state }}</option>{% endfor %}</select></div>
+      <div><label for="product_id">Product</label><select id="product_id" name="product_id" required>{% for product in products %}<option value="{{ product.id }}">{{ product.name }} {{ product.pack_size }} · ₹{{ '%.2f'|format(product.selling_price_paise/100) }}</option>{% endfor %}</select></div>
+      <div><label for="qty">Quantity (packets)</label><input id="qty" type="number" name="qty" min="1" max="100000" value="10" required></div>
+      <div><label for="note">Note (optional)</label><input id="note" name="note" maxlength="250" placeholder="Delivery instructions"></div>
+      <div class="form-action"><button class="btn primary" type="submit">Submit order</button></div>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h3>Add a customer</h3><p class="muted">Save customer and GST details for future orders.</p></div></div>
+    <form class="form-grid" method="post" action="{{ url_for('create_customer') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="customer_name">Business name</label><input id="customer_name" name="name" maxlength="120" required></div>
+      <div><label for="customer_state">State</label><input id="customer_state" name="state" maxlength="80" required></div>
+      <div><label for="customer_kind">Type</label><select id="customer_kind" name="kind"><option>Retailer</option><option>Distributor</option><option>Other</option></select></div>
+      <div><label for="customer_gstin">GSTIN (optional)</label><input id="customer_gstin" name="gstin" maxlength="15"></div>
+      <div class="form-action"><button class="btn secondary" type="submit">Add customer</button></div>
+    </form>
+  </section>
+</div>
+{% endif %}
+<section class="panel">
+  <div class="panel-head"><div><h3>Order register</h3><p class="muted">{{ orders|length }} visible order records</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Salesperson</th><th>Quantity</th><th>Created</th><th>Status</th><th>Action</th></tr></thead><tbody>
+    {% for order in orders %}<tr>
+      <td>#{{ order.id }}</td><td><b>{{ order.customer }}</b></td><td>{{ order.salesman }}</td><td>{{ order.qty }}</td><td>{{ order.created_at[:16] }}</td>
+      <td><span class="status {{ order.status|lower }}">{{ order.status }}</span></td>
+      <td>
+        {% if order.status == 'Submitted' and role in ['Sales','Salesman','Admin','Owner'] %}<a class="text-link" href="{{ url_for('edit_order', oid=order.id) }}">Edit</a>{% endif %}
+        {% if order.status == 'Submitted' and role in ['Admin','Owner'] %}
+          <form class="inline-form" method="post" action="{{ url_for('approve_order', oid=order.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny primary" type="submit">Approve & invoice</button></form>
+          <form class="inline-form" method="post" action="{{ url_for('reject_order', oid=order.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn tiny danger" type="submit">Reject</button></form>
+        {% elif order.status == 'Approved' and role in ['Admin','Owner'] %}<a class="text-link" href="{{ url_for('invoices') }}">Dispatch in invoices</a>{% endif %}
+      </td>
+    </tr>{% else %}<tr><td colspan="7" class="empty">No orders found.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

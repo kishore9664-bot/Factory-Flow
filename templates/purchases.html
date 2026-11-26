@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% block page_title %}Purchasing{% endblock %}
+{% block content %}
+<div class="page-intro"><div><h1>Purchasing & suppliers</h1><p class="muted">Create purchase orders, receive materials into stock, and review the purchase register.</p></div></div>
+{% if role in ['Production','Admin','Owner'] %}
+<div class="two-col">
+  <section class="panel">
+    <h3>Create purchase order</h3>
+    {% if materials and suppliers %}
+    <form method="post" action="{{ url_for('create_purchase_order') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="po_supplier">Supplier</label><select id="po_supplier" name="supplier_id" required>{% for supplier in suppliers %}<option value="{{ supplier.id }}">{{ supplier.name }}</option>{% endfor %}</select></div>
+      <div><label for="po_material">Material</label><select id="po_material" name="material_id" required>{% for item in materials %}<option value="{{ item.id }}">{{ item.name }} ({{ item.unit }})</option>{% endfor %}</select></div>
+      <div><label for="ordered_qty">Quantity</label><input id="ordered_qty" name="ordered_qty" type="number" step="0.001" min="0.001" required></div>
+      <div><label for="expected_rate">Expected rate per unit (₹)</label><input id="expected_rate" name="expected_rate" type="number" step="0.01" min="0" value="0" required></div>
+      <div><label for="expected_date">Expected delivery</label><input id="expected_date" name="expected_date" type="date"></div>
+      <div><label for="po_note">Notes</label><input id="po_note" name="note" maxlength="250"></div>
+      <div class="form-action"><button class="btn primary" type="submit">Create purchase order</button></div>
+    </form>
+    {% else %}<p class="muted">Add a supplier and material before creating purchase orders.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <h3>Add supplier</h3>
+    <form method="post" action="{{ url_for('create_supplier') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="supplier_name">Supplier name</label><input id="supplier_name" name="name" maxlength="120" required></div>
+      <div><label for="contact_person">Contact person</label><input id="contact_person" name="contact_person" maxlength="100"></div>
+      <div><label for="supplier_state">State</label><input id="supplier_state" name="state" maxlength="80" value="Tamil Nadu"></div>
+      <div><label for="supplier_phone">Phone</label><input id="supplier_phone" name="phone" type="tel" maxlength="30"></div>
+      <div><label for="supplier_email">Email</label><input id="supplier_email" name="email" type="email" maxlength="120"></div>
+      <div><label for="supplier_gstin">GSTIN</label><input id="supplier_gstin" name="gstin" maxlength="15"></div>
+      <div class="form-action"><button class="btn secondary" type="submit">Add supplier</button></div>
+    </form>
+  </section>
+</div>
+{% if materials %}
+<section class="panel">
+  <h3>Record an unplanned receipt</h3><p class="muted">Use this only when no purchase order is being received. The receipt adds stock immediately.</p>
+  {% if suppliers %}
+  <form method="post" action="{{ url_for('create_purchase') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><label for="receipt_material">Material</label><select id="receipt_material" name="material_id" required>{% for item in materials %}<option value="{{ item.id }}">{{ item.name }} ({{ item.unit }})</option>{% endfor %}</select></div>
+    <div><label for="receipt_supplier">Supplier (optional)</label><select id="receipt_supplier" name="supplier_id"><option value="">Not specified</option>{% for supplier in suppliers %}<option value="{{ supplier.id }}">{{ supplier.name }}</option>{% endfor %}</select></div>
+    <div><label for="receipt_qty">Received quantity</label><input id="receipt_qty" name="qty" type="number" step="0.001" min="0.001" required></div>
+    <div><label for="receipt_rate">Rate per unit (₹)</label><input id="receipt_rate" name="rate" type="number" step="0.01" min="0" value="0" required></div>
+    <div><label for="receipt_note">Receipt note</label><input id="receipt_note" name="note" maxlength="250"></div>
+    <div class="form-action"><button class="btn secondary" type="submit">Record receipt</button></div>
+  </form>
+  {% else %}<p class="muted">Add a supplier before recording a supplier receipt.</p>{% endif %}
+</section>
+{% endif %}
+{% endif %}
+<section class="panel">
+  <div class="panel-head"><div><h3>Purchase orders</h3><p class="muted">Receiving an order posts the received quantity to inventory.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>PO</th><th>Supplier</th><th>Material</th><th>Ordered</th><th>Expected rate</th><th>Expected date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+    {% for po in purchase_orders %}<tr><td>{{ po.po_no }}</td><td>{{ po.supplier_name }}</td><td>{{ po.material_name }} ({{ po.unit }})</td><td>{{ po.ordered_qty }}</td><td>{{ money(po.expected_rate_paise) }}</td><td>{{ po.expected_date or '—' }}</td><td><span class="status {{ 'approved' if po.status == 'Received' else 'rejected' if po.status == 'Cancelled' else 'submitted' }}">{{ po.status }}</span></td><td>
+      {% if role in ['Production','Admin','Owner'] and po.status == 'Ordered' %}<div class="inline-actions"><form method="post" action="{{ url_for('receive_purchase_order', poid=po.id) }}" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="qty" aria-label="Quantity received" type="number" step="0.001" min="0.001" value="{{ po.ordered_qty }}" required><input name="rate" aria-label="Actual rate per unit" type="number" step="0.01" min="0" placeholder="Use expected"><button class="btn primary small" type="submit">Receive</button></form><form method="post" action="{{ url_for('cancel_purchase_order', poid=po.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger small" type="submit">Cancel</button></form></div>{% else %}—{% endif %}
+    </td></tr>{% else %}<tr><td colspan="8" class="empty">No purchase orders recorded.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="panel">
+  <div class="panel-head"><h3>Purchase register</h3></div>
+  <div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Material</th><th>Supplier</th><th>Purchase order</th><th>Quantity</th><th>Rate</th><th>Note</th><th>Date</th></tr></thead><tbody>
+    {% for purchase in purchases %}<tr><td>#{{ purchase.id }}</td><td>{{ purchase.name }} ({{ purchase.unit }})</td><td>{{ purchase.supplier_name or 'Not recorded' }}</td><td>{{ purchase.po_no or 'Unplanned' }}</td><td>{{ purchase.qty }}</td><td>{{ money(purchase.rate_paise) }}</td><td>{{ purchase.note or '—' }}</td><td>{{ purchase.created_at[:16] }}</td></tr>{% else %}<tr><td colspan="8" class="empty">No purchases recorded.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

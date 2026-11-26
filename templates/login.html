@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sign in | FactoryFlow</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-body">
+  <div class="login-shell">
+    <div class="login-brand">
+      <div class="brand-mark large">F</div>
+      <div>
+        <b>FactoryFlow</b>
+        <small>Order-to-Audit Management</small>
+      </div>
+    </div>
+
+    <div class="login-card">
+      <span class="eyebrow">Workspace Access</span>
+      <h1>Welcome back</h1>
+      <p class="muted">Sign in to continue to your manufacturing operations workspace.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for cat, msg in messages %}
+          <div class="flash {{ cat }}" style="margin-top:14px;">
+            <span>{{ msg }}</span>
+          </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="username">Username</label>
+        <input id="username" name="username" placeholder="Enter username" autocomplete="username" required>
+
+        <label for="password">Password</label>
+        <input id="password" type="password" name="password" placeholder="Enter password" autocomplete="current-password" required>
+
+        <button class="btn primary full" type="submit">Sign in to workspace</button>
+      </form>
+
+      {% if seed_demo %}
+      <div class="demo-box">
+        <b>Demonstration Accounts (Demo Environment Only)</b>
+        <div class="demo-grid">
+          <div>Owner: <code>owner</code> / <code>owner123</code></div>
+          <div>Admin: <code>admin</code> / <code>admin123</code></div>
+          <div>Sales A: <code>salesA</code> / <code>sales123</code></div>
+          <div>Sales B: <code>salesB</code> / <code>sales123</code></div>
+          <div>Production: <code>production</code> / <code>prod123</code></div>
+          <div>Auditor: <code>auditor</code> / <code>audit123</code></div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <p class="login-foot">FactoryFlow &middot; Order-to-Audit System</p>
+  </div>
+</body>
+</html>

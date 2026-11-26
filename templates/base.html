@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}FactoryFlow | Order-to-Audit{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% if session.uid %}
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">F</div>
+      <div>
+        <b>FactoryFlow</b>
+        <small>Order-to-Audit Suite</small>
+      </div>
+    </div>
+
+    <div class="nav-label">Operations</div>
+    <a class="nav-link {{ 'active' if request.endpoint == 'dashboard' }}" href="{{ url_for('dashboard') }}">
+      <span class="nav-icon">▦</span> Overview
+    </a>
+    <a class="nav-link {{ 'active' if request.endpoint == 'orders' }}" href="{{ url_for('orders') }}">
+      <span class="nav-icon">▤</span> Sales Orders
+    </a>
+    {% if is_sales or role in ['Admin', 'Owner', 'Auditor'] %}
+    <a class="nav-link {{ 'active' if request.endpoint == 'customers' }}" href="{{ url_for('customers') }}">
+      <span class="nav-icon">◉</span> Customers
+    </a>
+    {% endif %}
+    {% if role in ['Production', 'Admin', 'Owner', 'Auditor'] %}
+    <a class="nav-link {{ 'active' if request.endpoint == 'production' }}" href="{{ url_for('production') }}">
+      <span class="nav-icon">⚙</span> Production &amp; BOM
+    </a>
+    <a class="nav-link {{ 'active' if request.endpoint == 'purchases' }}" href="{{ url_for('purchases') }}">
+      <span class="nav-icon">＋</span> Purchasing
+    </a>
+    {% endif %}
+    <a class="nav-link {{ 'active' if request.endpoint == 'inventory' }}" href="{{ url_for('inventory') }}">
+      <span class="nav-icon">▥</span> Inventory Ledger
+    </a>
+
+    {% if role in ['Admin', 'Owner', 'Auditor'] %}
+    <div class="nav-label">Finance &amp; Audit</div>
+    <a class="nav-link {{ 'active' if request.endpoint == 'invoices' }}" href="{{ url_for('invoices') }}">
+      <span class="nav-icon">▧</span> GST Invoices
+    </a>
+    <a class="nav-link {{ 'active' if request.endpoint == 'payments' }}" href="{{ url_for('payments') }}">
+      <span class="nav-icon">₹</span> Payments
+    </a>
+    <a class="nav-link {{ 'active' if request.endpoint == 'reports' }}" href="{{ url_for('reports') }}">
+      <span class="nav-icon">◫</span> Reports &amp; CSV
+    </a>
+    <a class="nav-link {{ 'active' if request.endpoint == 'audit_log' }}" href="{{ url_for('audit_log') }}">
+      <span class="nav-icon">◷</span> Audit Log
+    </a>
+    {% endif %}
+
+    {% if role in ['Owner', 'Admin'] %}
+    <div class="nav-label">Administration</div>
+    <a class="nav-link {{ 'active' if request.endpoint == 'users' }}" href="{{ url_for('users') }}">
+      <span class="nav-icon">◈</span> Users &amp; Roles
+    </a>
+    {% endif %}
+
+    <div class="sidebar-bottom">
+      <div class="user-mini">
+        <div class="avatar">{{ name[0] }}</div>
+        <div>
+          <b>{{ name }}</b>
+          <small>{{ role }}</small>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="logout-btn">↪ &nbsp; Sign out</button>
+      </form>
+    </div>
+  </aside>
+  {% endif %}
+
+  <main class="main {% if not session.uid %}main-auth{% endif %}">
+    {% if session.uid %}
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Toggle navigation">☰</button>
+        <div>
+          <span class="eyebrow">Manufacturing Operations</span>
+          <h2>{% block page_title %}Overview{% endblock %}</h2>
+        </div>
+      </div>
+      <div class="top-right">
+        <span class="role-pill">{{ role }}</span>
+        <span class="today">{{ now_date }}</span>
+      </div>
+    </header>
+    {% endif %}
+
+    <div class="content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for cat, msg in messages %}
+          <div class="flash {{ cat }}">
+            <span>{{ msg }}</span>
+            <button type="button" class="flash-close" aria-label="Dismiss">&times;</button>
+          </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

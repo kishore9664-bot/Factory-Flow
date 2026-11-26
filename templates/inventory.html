@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block page_title %}Inventory ledger{% endblock %}
+{% block content %}
+<div class="page-intro"><div><h1>Inventory position</h1><p class="muted">Balances are calculated from the stock movement ledger.</p></div></div>
+<div class="stats-grid">
+  <div class="stat-card"><span>Finished goods</span><strong>{{ products|sum(attribute='qty') }}</strong><small>Packets across {{ products|length }} products</small></div>
+  <div class="stat-card"><span>Tracked materials</span><strong>{{ materials|length }}</strong><small>Raw and packaging items</small></div>
+  <div class="stat-card"><span>Low-stock materials</span><strong>{{ low_stock_materials|length }}</strong><small>At or below reorder level</small></div>
+  <div class="stat-card"><span>Low-stock products</span><strong>{{ low_stock_products|length }}</strong><small>At or below reorder level</small></div>
+</div>
+<section class="panel">
+  <div class="panel-head"><div><h3>Finished products</h3><p class="muted">Available balances and product reorder levels</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Product</th><th>Available</th><th>Reorder point</th><th>Status</th></tr></thead><tbody>
+    {% for product in products %}<tr><td><b>{{ product.name }} {{ product.pack_size }}</b></td><td>{{ product.qty }} packets</td><td>{{ product.reorder_level }}</td><td><span class="status {{ 'rejected' if product.low_stock else 'approved' }}">{{ 'Reorder' if product.low_stock else 'In stock' }}</span></td></tr>{% else %}<tr><td colspan="4" class="empty">No finished products are configured.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="panel">
+  <div class="panel-head"><div><h3>Current material balances</h3><p class="muted">The alert uses each material's configured reorder level.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Material</th><th>Category</th><th>Available</th><th>Reorder point</th><th>Valuation</th><th>Status</th></tr></thead><tbody>
+    {% for item in materials %}<tr><td><b>{{ item.name }}</b></td><td>{{ item.category }}</td><td>{{ item.qty }} {{ item.unit }}</td><td>{{ item.reorder_level }} {{ item.unit }}</td><td>{{ money(item.value_paise) }}</td><td><span class="status {{ 'rejected' if item.low_stock else 'approved' }}">{{ 'Reorder' if item.low_stock else 'In stock' }}</span></td></tr>{% else %}<tr><td colspan="6" class="empty">No materials configured.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% if role in ['Production','Admin','Owner'] %}
+<div class="two-col">
+  <section class="panel">
+    <h3>Post stock adjustment</h3><p class="muted">Every adjustment requires a reason and is added to the ledger.</p>
+    <form method="post" action="{{ url_for('adjust_inventory') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="item_type">Item type</label><select id="item_type" name="item_type"><option value="material">Material</option><option value="product">Finished product</option></select></div>
+      <div><label for="item_id">Item</label><select id="item_id" name="item_id" required>{% for item in materials %}<option value="{{ item.id }}" data-kind="material">Material · {{ item.name }} ({{ item.unit }})</option>{% endfor %}{% for product in products %}<option value="{{ product.id }}" data-kind="product">Product · {{ product.name }} {{ product.pack_size }}</option>{% endfor %}</select></div>
+      <div><label for="direction">Movement</label><select id="direction" name="direction"><option value="ADJUST_IN">Add stock</option><option value="ADJUST_OUT">Remove stock</option></select></div>
+      <div><label for="adjust_qty">Quantity</label><input id="adjust_qty" name="qty" type="number" step="0.001" min="0.001" required></div>
+      <div><label for="adjust_note">Reason</label><input id="adjust_note" name="note" maxlength="250" required></div>
+      <div class="form-action"><button class="btn primary" type="submit">Post adjustment</button></div>
+    </form>
+  </section>
+  <section class="panel">
+    <h3>Add material</h3><p class="muted">Register a new inventory item and optional opening balance.</p>
+    <form method="post" action="{{ url_for('create_material') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="material_name">Material name</label><input id="material_name" name="name" maxlength="120" required></div>
+      <div><label for="unit">Unit</label><input id="unit" name="unit" maxlength="30" placeholder="kg, litre, piece" required></div>
+      <div><label for="category">Category</label><select id="category" name="category"><option>Raw</option><option>Packaging</option></select></div>
+      <div><label for="rate">Unit rate (₹)</label><input id="rate" name="rate" type="number" min="0" step="0.01" value="0"></div>
+      <div><label for="opening_qty">Opening quantity</label><input id="opening_qty" name="opening_qty" type="number" min="0" step="0.001" value="0"></div>
+      <div><label for="reorder_level">Reorder point</label><input id="reorder_level" name="reorder_level" type="number" min="0" step="0.001" value="10"></div>
+      <div class="form-action"><button class="btn secondary" type="submit">Add material</button></div>
+    </form>
+  </section>
+</div>
+{% endif %}
+<section class="panel">
+  <div class="panel-head"><div><h3>Stock movement ledger</h3><p class="muted">Latest 200 source-linked transactions</p></div>
+    <form method="get" class="filter-form"><label for="movement">Movement</label><select id="movement" name="movement" onchange="this.form.submit()"><option value="">All movements</option>{% for movement in ['OPENING','RECEIPT','ISSUE','PRODUCTION_IN','SALE','ADJUST_IN','ADJUST_OUT'] %}<option value="{{ movement }}" {% if movement_filter == movement %}selected{% endif %}>{{ movement }}</option>{% endfor %}</select></form>
+  </div>
+  <div class="table-wrap"><table><thead><tr><th>Entry</th><th>Item</th><th>Movement</th><th>Quantity</th><th>Source</th><th>Reference</th><th>Date</th></tr></thead><tbody>
+    {% for item in ledger %}<tr><td>#{{ item.id }}</td><td>{{ item.material or item.product or 'Unknown item' }}</td><td><span class="status {{ 'approved' if item.movement_type in ['OPENING','RECEIPT','PRODUCTION_IN','ADJUST_IN'] else 'submitted' }}">{{ item.movement_type }}</span></td><td>{{ item.qty }} {{ item.material_unit or ('packets' if item.product else '') }}</td><td>{{ item.source_type }}</td><td>{{ item.source_id }}</td><td>{{ item.created_at[:16] }}</td></tr>{% else %}<tr><td colspan="7" class="empty">No stock movements found.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% if role in ['Production','Admin','Owner'] %}<script>
+  (() => {
+    const type = document.getElementById('item_type');
+    const item = document.getElementById('item_id');
+    const filterItems = () => {
+      let firstAvailable = null;
+      Array.from(item.options).forEach(option => {
+        option.disabled = option.dataset.kind !== type.value;
+        if (!option.disabled && !firstAvailable) firstAvailable = option;
+      });
+      if (item.selectedOptions.length && item.selectedOptions[0].disabled && firstAvailable) firstAvailable.selected = true;
+    };
+    type.addEventListener('change', filterItems);
+    filterItems();
+  })();
+</script>{% endif %}
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% block page_title %}Users &amp; Roles{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <div>
+    <h1>User &amp; role management</h1>
+    <p class="muted">Manage workspace accounts and review role-based access permissions.</p>
+  </div>
+</div>
+
+<div class="two-col">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Create user account</h3>
+        <p class="muted">Passwords are stored with salted Werkzeug hashes.</p>
+      </div>
+    </div>
+    <form class="form-grid" method="post" action="{{ url_for('create_user') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div>
+        <label>Username</label>
+        <input name="username" required placeholder="e.g. salesC">
+      </div>
+      <div>
+        <label>Full name</label>
+        <input name="full_name" required placeholder="e.g. Salesman C">
+      </div>
+      <div>
+        <label>Role</label>
+        <select name="role" required>
+          {% for r in valid_roles %}
+          {% if not (role == 'Admin' and r == 'Owner') %}
+          <option value="{{ r }}">{{ r }}</option>
+          {% endif %}
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Initial password (min 12 characters)</label>
+        <input type="password" name="password" minlength="12" required placeholder="Enter strong password">
+      </div>
+      <div class="form-action">
+        <button class="btn primary" type="submit">Create user</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Role permissions matrix</h3>
+        <p class="muted">Enforced server-side across all routes</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Role</th><th>Capabilities</th></tr></thead>
+        <tbody>
+          <tr><td><b>Owner</b></td><td>Full system access, user management, approvals, audit</td></tr>
+          <tr><td><b>Admin</b></td><td>Orders, approvals, dispatch, billing, payments, reports, users</td></tr>
+          <tr><td><b>Sales</b></td><td>Create/edit own submitted orders, customers, view stock</td></tr>
+          <tr><td><b>Production</b></td><td>BOM, production plans &amp; runs, suppliers, purchasing, stock</td></tr>
+          <tr><td><b>Auditor</b></td><td>Read-only invoices, payments, reports, CSV exports, audit log</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Registered users</h3>
+      <p class="muted">{{ users|length }} account(s)</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Username</th><th>Full name</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>#{{ u.id }}</td>
+          <td><b>{{ u.username }}</b></td>
+          <td>{{ u.full_name }}</td>
+          <td><span class="status submitted">{{ u.role }}</span></td>
+          <td><span class="status {{ 'active' if u.is_active else 'inactive' }}">{{ 'Active' if u.is_active else 'Inactive' }}</span></td>
+          <td>
+            {% if u.id != session.uid and not (role == 'Admin' and u.role == 'Owner') %}
+            <form class="inline-form" method="post" action="{{ url_for('toggle_user', uid=u.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn tiny {{ 'danger' if u.is_active else 'secondary' }}" type="submit">
+                {{ 'Deactivate' if u.is_active else 'Activate' }}
+              </button>
+            </form>
+            {% else %}
+            —
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

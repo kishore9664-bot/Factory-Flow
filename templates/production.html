@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block page_title %}Production & BOM{% endblock %}
+{% block content %}
+<div class="page-intro"><div><h1>Production control</h1><p class="muted">Manage production plans, bills of materials, and stock-consuming production runs.</p></div></div>
+<section class="panel">
+  <div class="panel-head"><div><h3>Bill of materials</h3><p class="muted">Standard material quantities per {{ selected_product.batch_size if selected_product else 0 }} packets.</p></div>
+    <form method="get" class="filter-form"><label for="product_id">Product</label><select id="product_id" name="product_id" onchange="this.form.submit()">{% for product in products %}<option value="{{ product.id }}" {% if selected_product and selected_product.id == product.id %}selected{% endif %}>{{ product.name }} {{ product.pack_size }}</option>{% endfor %}</select></form>
+  </div>
+  {% if selected_product %}
+  <div class="table-wrap"><table><thead><tr><th>Material</th><th>Standard qty</th><th>Available stock</th><th>Actions</th></tr></thead><tbody>
+    {% for item in bom %}<tr><td>{{ item.name }}</td><td>{{ item.qty }} {{ item.unit }}</td><td>{{ stock[item.material_id] }} {{ item.unit }}</td><td><form method="post" action="{{ url_for('delete_bom_item', bid=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger small" type="submit">Remove</button></form></td></tr>{% else %}<tr><td colspan="4" class="empty">No BOM items yet. Add materials below.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+</section>
+{% if role in ['Production','Admin','Owner'] %}
+<div class="two-col">
+  <section class="panel">
+    <h3>Add or update BOM item</h3>
+    <form method="post" action="{{ url_for('save_bom_item') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="bom_product">Product</label><select id="bom_product" name="product_id" required>{% for product in products %}<option value="{{ product.id }}" {% if selected_product and selected_product.id == product.id %}selected{% endif %}>{{ product.name }} {{ product.pack_size }}</option>{% endfor %}</select></div>
+      <div><label for="bom_material">Material</label><select id="bom_material" name="material_id" required>{% for material in materials %}<option value="{{ material.id }}">{{ material.name }} ({{ material.unit }})</option>{% endfor %}</select></div>
+      <div><label for="bom_qty">Standard quantity</label><input id="bom_qty" name="qty" type="number" step="0.001" min="0.001" required></div>
+      <div class="form-action"><button class="btn secondary" type="submit">Save BOM item</button></div>
+    </form>
+  </section>
+  <section class="panel">
+    <h3>Create production plan</h3>
+    <form method="post" action="{{ url_for('plan_production') }}" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="plan_product">Product</label><select id="plan_product" name="product_id" required>{% for product in products %}<option value="{{ product.id }}" {% if selected_product and selected_product.id == product.id %}selected{% endif %}>{{ product.name }} {{ product.pack_size }}</option>{% endfor %}</select></div>
+      <div><label for="planned_output">Planned output (packets)</label><input id="planned_output" name="expected_output" type="number" min="1" value="{{ selected_product.batch_size if selected_product else 200 }}" required></div>
+      <div><label for="planned_date">Planned date</label><input id="planned_date" name="planned_date" type="date"></div>
+      <div><label for="plan_note">Notes</label><input id="plan_note" name="note" maxlength="250"></div>
+      <div class="form-action"><button class="btn primary" type="submit">Create plan</button></div>
+    </form>
+  </section>
+</div>
+<section class="panel">
+  <h3>Add finished product</h3><p class="muted">Set the selling price, tax classification, batch size, and stock alert threshold. Then configure its BOM above.</p>
+  <form method="post" action="{{ url_for('create_product') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><label for="new_product_name">Product name</label><input id="new_product_name" name="name" maxlength="120" required></div>
+    <div><label for="pack_size">Pack size</label><input id="pack_size" name="pack_size" maxlength="60" placeholder="200 g" required></div>
+    <div><label for="selling_price">Selling price (₹)</label><input id="selling_price" name="selling_price" type="number" min="0.01" step="0.01" required></div>
+    <div><label for="gst_rate">GST rate (%)</label><input id="gst_rate" name="gst_rate" type="number" min="0" step="0.01" value="5" required></div>
+    <div><label for="hsn_code">HSN code</label><input id="hsn_code" name="hsn_code" maxlength="20" value="2106" required></div>
+    <div><label for="batch_size">Standard batch output</label><input id="batch_size" name="batch_size" type="number" min="1" value="200" required></div>
+    <div><label for="product_reorder">Finished goods reorder point</label><input id="product_reorder" name="reorder_level" type="number" min="0" value="50" required></div>
+    <div class="form-action"><button class="btn secondary" type="submit">Add product</button></div>
+  </form>
+</section>
+{% if selected_product and bom %}
+<section class="panel">
+  <h3>Complete a production run</h3><p class="muted">Select a plan to complete, or record an unplanned run for the selected product. Consumed materials are posted to the inventory ledger.</p>
+  <form method="post" action="{{ url_for('create_production') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><label for="run_id">Existing plan (optional)</label><select id="run_id" name="run_id"><option value="">New run · {{ selected_product.name }}</option>{% for run in runs %}{% if run.status in ['Planned','In Progress'] and run.product_id == selected_product.id %}<option value="{{ run.id }}" data-output="{{ run.expected_output }}">#{{ run.id }} · {{ run.batch_no }} · {{ run.status }} · {{ run.expected_output }} packets</option>{% endif %}{% endfor %}</select></div>
+    <input type="hidden" name="product_id" value="{{ selected_product.id }}">
+    <div><label for="expected_output">Expected output</label><input id="expected_output" name="expected_output" type="number" min="1" value="{{ selected_product.batch_size }}" required></div>
+    <div><label for="actual_output">Good packets produced</label><input id="actual_output" name="actual_output" type="number" min="0" value="{{ selected_product.batch_size }}" required></div>
+    <div><label for="damaged_pouches">Damaged pouches</label><input id="damaged_pouches" name="damaged_pouches" type="number" min="0" value="0"></div>
+    <div><label for="cartons_used">Cartons used</label><input id="cartons_used" name="cartons_used" type="number" min="0" value="0"></div>
+    <div><label for="labour">Labour cost (₹)</label><input id="labour" name="labour" type="number" min="0" step="0.01" value="0"></div>
+    <div><label for="utilities">Utilities cost (₹)</label><input id="utilities" name="utilities" type="number" min="0" step="0.01" value="0"></div>
+    <div><label for="batch_no">Batch number (optional)</label><input id="batch_no" name="batch_no" maxlength="80"></div>
+    <div><label for="run_note">Notes</label><input id="run_note" name="note" maxlength="250"></div>
+    <div class="full-width"><h4>Actual material consumption</h4>
+      {% for item in bom %}<div class="material-input"><label for="material_{{ item.material_id }}">{{ item.name }} ({{ item.unit }}) · standard {{ item.qty }}</label><input id="material_{{ item.material_id }}" name="material_{{ item.material_id }}" type="number" min="0" step="0.001" value="{{ item.qty }}" required></div>{% endfor %}
+    </div>
+    <div class="form-action"><button class="btn primary" type="submit">Record completed production</button></div>
+  </form>
+</section>
+<script>
+  document.getElementById('run_id').addEventListener('change', event => {
+    const output = event.target.selectedOptions[0].dataset.output;
+    if (output) document.getElementById('expected_output').value = output;
+  });
+</script>
+{% endif %}
+<section class="panel">
+  <div class="panel-head"><div><h3>Production history</h3><p class="muted">Plan status, output, yield, and material cost per packet.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Run / batch</th><th>Product</th><th>Status</th><th>Planned date</th><th>Expected</th><th>Actual</th><th>Yield</th><th>Max material variance</th><th>Cost / packet</th><th>Actions</th></tr></thead><tbody>
+    {% for run in runs %}<tr><td>#{{ run.id }} · {{ run.batch_no }}</td><td>{{ run.product_name }} {{ run.pack_size }}</td><td><span class="status {{ 'approved' if run.status == 'Completed' else 'submitted' }}">{{ run.status }}</span></td><td>{{ run.planned_date or '—' }}</td><td>{{ run.expected_output }}</td><td>{{ run.actual_output }}</td><td>{{ '%+.1f'|format(run.yield_variance) }}%</td><td>{% if run.max_mat_name %}{{ run.max_mat_name }} {{ '%+.1f'|format(run.max_mat_variance) }}%{% else %}—{% endif %}</td><td>{{ money(run.total_cost_paise) if run.status == 'Completed' else '—' }}{% if run.status == 'Completed' %} / {{ '%.2f'|format(run.cost_per_packet) }}{% endif %}</td><td>
+      {% if run.status in ['Planned','In Progress'] %}<div class="inline-actions"><form method="post" action="{{ url_for('start_production', rid=run.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn secondary small" type="submit">Start</button></form><form method="post" action="{{ url_for('cancel_production', rid=run.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger small" type="submit">Cancel</button></form></div>{% else %}—{% endif %}
+    </td></tr>{% else %}<tr><td colspan="10" class="empty">No production runs or plans recorded.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% for run in runs %}{% if run.status == 'Completed' %}<p class="footnote"><b>{{ run.batch_no }}:</b> {{ run.variance_summary }}</p>{% endif %}{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

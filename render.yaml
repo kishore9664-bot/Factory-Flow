@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: factoryflow-order-to-audit
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_PATH
+        value: instance/factory.db
+      - key: SEED_DEMO_DATA
+        value: "false"
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: INITIAL_OWNER_USERNAME
+        value: factory-owner
+      - key: INITIAL_OWNER_PASSWORD
+        sync: false

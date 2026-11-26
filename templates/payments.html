@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block page_title %}Payments{% endblock %}
+{% block content %}
+<div class="page-intro"><div><h1>Collections & receivables</h1><p class="muted">Allocate customer receipts to invoices and monitor outstanding balances.</p></div></div>
+<div class="stats-grid">
+  <div class="stat-card"><span>Invoiced</span><strong>{{ summary.invoiced }}</strong><small>Issued invoices</small></div>
+  <div class="stat-card"><span>Collected</span><strong>{{ summary.collected }}</strong><small>Recorded receipts</small></div>
+  <div class="stat-card"><span>Outstanding</span><strong>{{ summary.outstanding }}</strong><small>{{ summary.open_count }} invoice(s) not fully paid</small></div>
+</div>
+{% set balances=namespace(open=false) %}{% for invoice in invoices %}{% if invoice.total_paise-invoice.paid>0 %}{% set balances.open=true %}{% endif %}{% endfor %}
+<section class="panel">
+  <h3>Record payment</h3>
+  {% if role in ['Admin','Owner'] and balances.open %}
+  <form method="post" action="{{ url_for('create_payment') }}" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><label for="payment-invoice-select">Invoice</label><select id="payment-invoice-select" name="invoice_id" required>{% for invoice in invoices %}{% if invoice.total_paise-invoice.paid>0 %}<option value="{{ invoice.id }}" data-balance="{{ '%.2f'|format((invoice.total_paise-invoice.paid)/100) }}">{{ invoice.invoice_no }} · {{ invoice.customer }} · Balance {{ money(invoice.total_paise-invoice.paid) }}</option>{% endif %}{% endfor %}</select></div>
+    <div><label for="payment-amount-input">Amount received (₹)</label><input id="payment-amount-input" name="amount" type="number" step="0.01" min="0.01" required></div>
+    <div><label for="mode">Payment method</label><select id="mode" name="mode"><option>Bank Transfer</option><option>UPI</option><option>Cash</option><option>Cheque</option><option>Other</option></select></div>
+    <div><label for="reference_no">Reference</label><input id="reference_no" name="reference_no" maxlength="100"></div>
+    <div><label for="note">Note</label><input id="note" name="note" maxlength="250"></div>
+    <div class="form-action"><button class="btn primary" type="submit">Record receipt</button></div>
+  </form>
+  {% elif role in ['Admin','Owner'] %}<div class="empty">There are no unpaid invoices to receive payment against.</div>{% else %}<p class="muted">Read-only payment access.</p>{% endif %}
+</section>
+<section class="panel">
+  <div class="panel-head"><h3>Payment history</h3></div>
+  <div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Customer</th><th>Invoice</th><th>Amount</th><th>Method</th><th>Reference</th><th>Date</th></tr></thead><tbody>
+    {% for payment in payments %}<tr><td>#{{ payment.id }}</td><td>{{ payment.customer }}</td><td>{{ payment.invoice_no }}</td><td>{{ money(payment.amount_paise) }}</td><td>{{ payment.mode }}</td><td>{{ payment.reference_no or '—' }}</td><td>{{ payment.created_at[:16] }}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">No payments recorded.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="panel">
+  <div class="panel-head"><h3>Invoice-wise outstanding</h3></div>
+  <div class="table-wrap"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Invoice value</th><th>Collected</th><th>Outstanding</th></tr></thead><tbody>
+    {% for invoice in invoices %}<tr><td>{{ invoice.invoice_no }}</td><td>{{ invoice.customer }}</td><td>{{ money(invoice.total_paise) }}</td><td>{{ money(invoice.paid) }}</td><td><b>{{ money(invoice.total_paise-invoice.paid) }}</b></td></tr>
+    {% else %}<tr><td colspan="5" class="empty">No invoices have been issued.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

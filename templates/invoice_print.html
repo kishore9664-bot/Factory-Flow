@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tax Invoice {{ r.invoice_no }} | FactoryFlow</title>
+  <style>
+    :root{font-family:Arial,sans-serif;color:#172033}body{max-width:980px;margin:32px auto;padding:0 20px;font-size:14px}.toolbar{display:flex;justify-content:flex-end;margin-bottom:16px}.toolbar button{border:0;border-radius:6px;padding:10px 16px;background:#1f5a46;color:#fff;font-weight:700;cursor:pointer}.invoice{border:1px solid #cbd5e1;padding:28px}.top{display:flex;justify-content:space-between;gap:24px;border-bottom:2px solid #1f5a46;padding-bottom:18px}.top h1{margin:0 0 8px;font-size:24px}.muted{color:#64748b;line-height:1.55}.meta,.tax{width:100%;border-collapse:collapse;margin:22px 0}.meta td{padding:5px 8px;vertical-align:top}.details{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:20px}.details h3{margin:0 0 8px}.items th,.items td,.tax th,.tax td{border:1px solid #cbd5e1;padding:9px;text-align:right}.items th:first-child,.items td:first-child,.tax th:first-child,.tax td:first-child{text-align:left}.items thead,.tax thead{background:#f1f5f9}.total{font-size:18px;font-weight:bold;text-align:right;margin:16px 0}.words{padding:12px;background:#f8fafc;border:1px solid #e2e8f0}.foot{margin-top:42px;display:flex;justify-content:space-between}.foot div{border-top:1px solid #64748b;padding-top:8px;width:220px;text-align:center}@media print{body{margin:0;padding:0}.toolbar{display:none}.invoice{border:0;padding:0}@page{size:A4;margin:16mm}}@media(max-width:640px){.top,.details{display:block}.items{font-size:12px}.invoice{padding:16px}}
+  </style>
+</head>
+<body>
+  <div class="toolbar"><button type="button" onclick="window.print()">Print / Save as PDF</button></div>
+  <main class="invoice">
+    <header class="top">
+      <div><h1>{{ factory.name }}</h1><div class="muted">{{ factory.address }}<br>{{ factory.state }}<br>GSTIN: {{ factory.gstin }}</div></div>
+      <div style="text-align:right"><h1>TAX INVOICE</h1><b>{{ r.invoice_no }}</b><div class="muted">Invoice date: {{ r.created_at[:10] }}<br>Order status: {{ r.order_status }}</div></div>
+    </header>
+    <div class="details">
+      <section><h3>Bill to</h3><b>{{ r.customer }}</b><div class="muted">{{ r.customer_address or '' }}{% if r.state %}<br>{{ r.state }}{% endif %}{% if r.gstin %}<br>GSTIN: {{ r.gstin }}{% endif %}</div></section>
+      <section><h3>Supply details</h3><div class="muted">Place of supply: {{ r.state or '—' }}<br>HSN/SAC: {{ r.hsn_code }}<br>Tax rate: {{ r.gst_rate }}%</div></section>
+    </div>
+    <table class="items"><thead><tr><th>Description</th><th>HSN</th><th>Qty</th><th>Unit price</th><th>Taxable value</th></tr></thead><tbody><tr><td>{{ r.product }} {{ r.pack_size }}</td><td>{{ r.hsn_code }}</td><td>{{ r.qty }}</td><td>{{ money(r.unit_price_paise) }}</td><td>{{ money(r.taxable_paise) }}</td></tr></tbody></table>
+    <table class="tax"><thead><tr><th>Tax breakdown</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
+      {% if r.igst_paise %}<tr><td>IGST</td><td>{{ r.gst_rate }}%</td><td>{{ money(r.igst_paise) }}</td></tr>{% else %}<tr><td>CGST</td><td>{{ (r.gst_rate|float / 2)|round(2) }}%</td><td>{{ money(r.cgst_paise) }}</td></tr><tr><td>SGST</td><td>{{ (r.gst_rate|float / 2)|round(2) }}%</td><td>{{ money(r.sgst_paise) }}</td></tr>{% endif %}
+    </tbody></table>
+    <div class="total">Invoice total: {{ money(r.total_paise) }}</div>
+    <div class="words"><b>Amount in words:</b> {{ amount_words }}<br><b>Amount received:</b> {{ money(r.paid_paise) }} · <b>Balance due:</b> {{ money([r.total_paise-r.paid_paise, 0]|max) }}</div>
+    <div class="foot"><div>Customer acknowledgement</div><div>For {{ factory.name }}<br>Authorised signatory</div></div>
+  </main>
+</body>
+</html>

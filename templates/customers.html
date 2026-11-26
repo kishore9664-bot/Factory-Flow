@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block page_title %}Customers{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <div>
+    <h1>Customer directory</h1>
+    <p class="muted">Maintain customer state, GSTIN, contact details, and receivables summary.</p>
+  </div>
+</div>
+
+{% if is_sales or role in ['Admin', 'Owner'] %}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Add customer</h3>
+      <p class="muted">State determines intra-state CGST/SGST vs interstate IGST on invoices.</p>
+    </div>
+  </div>
+  <form class="form-grid three-col" method="post" action="{{ url_for('create_customer') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div>
+      <label>Customer name</label>
+      <input name="name" required placeholder="e.g. Madurai Supermart">
+    </div>
+    <div>
+      <label>State</label>
+      <input name="state" required value="Tamil Nadu" placeholder="e.g. Tamil Nadu">
+    </div>
+    <div>
+      <label>Customer type</label>
+      <select name="kind">
+        <option value="Retailer">Retailer</option>
+        <option value="Distributor">Distributor</option>
+        <option value="Wholesaler">Wholesaler</option>
+      </select>
+    </div>
+    <div>
+      <label>GSTIN (optional, 15 chars)</label>
+      <input name="gstin" maxlength="15" placeholder="33AAAAA0000A1Z5">
+    </div>
+    <div>
+      <label>Phone</label>
+      <input name="phone" placeholder="10-digit mobile">
+    </div>
+    <div>
+      <label>Email</label>
+      <input type="email" name="email" placeholder="buyer@example.com">
+    </div>
+    <div style="grid-column:span 2;">
+      <label>Address</label>
+      <input name="address" placeholder="Street, City, State">
+    </div>
+    <div class="form-action">
+      <button class="btn primary" type="submit">Add customer</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h3>Customer accounts</h3>
+      <p class="muted">{{ customers|length }} customer(s)</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Customer</th><th>Type</th><th>State</th><th>GSTIN</th><th>Contact</th>
+          <th class="num">Orders</th><th class="num">Invoiced</th><th class="num">Outstanding</th>
+          {% if is_sales or role in ['Admin', 'Owner'] %}<th>Edit</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in customers %}
+        <tr>
+          <td><b>{{ c.name }}</b><br><small class="muted">{{ c.address or '' }}</small></td>
+          <td>{{ c.kind }}</td>
+          <td>{{ c.state }}</td>
+          <td>{{ c.gstin or 'Unregistered' }}</td>
+          <td>{{ c.phone or '—' }}<br><small class="muted">{{ c.email or '' }}</small></td>
+          <td class="num">{{ c.order_count }}</td>
+          <td class="num">{{ money(c.invoiced_paise) }}</td>
+          <td class="num"><b>{{ money(c.invoiced_paise - c.paid_paise) }}</b></td>
+          {% if is_sales or role in ['Admin', 'Owner'] %}
+          <td>
+            <details class="inline-edit">
+              <summary>Edit</summary>
+              <form method="post" action="{{ url_for('edit_customer', cid=c.id) }}" class="form-grid one-col" style="margin-top:8px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input name="name" value="{{ c.name }}" required placeholder="Name">
+                <input name="state" value="{{ c.state }}" required placeholder="State">
+                <select name="kind">
+                  {% for k in ['Retailer', 'Distributor', 'Wholesaler'] %}
+                  <option value="{{ k }}" {{ 'selected' if c.kind == k }}>{{ k }}</option>
+                  {% endfor %}
+                </select>
+                <input name="gstin" value="{{ c.gstin or '' }}" maxlength="15" placeholder="GSTIN">
+                <input name="phone" value="{{ c.phone or '' }}" placeholder="Phone">
+                <input name="email" value="{{ c.email or '' }}" placeholder="Email">
+                <input name="address" value="{{ c.address or '' }}" placeholder="Address">
+                <button class="btn tiny primary" type="submit">Save</button>
+              </form>
+            </details>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="empty">No customers found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
